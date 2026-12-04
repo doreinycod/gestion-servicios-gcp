@@ -208,7 +208,7 @@ export function RestablecerContrasena() {
             <>
               <p className="muted small mb-16">Cuenta: <b>{cuenta.email}</b></p>
               <div className="col">
-                <Field label="Nueva contraseña" hint={pass ? `Seguridad: ${fortaleza(pass)}` : 'Mínimo 8 caracteres, una mayúscula y un número.'}>
+                <Field label="Nueva contraseña" hint={pass ? (contrasenaValida(pass) ? `Seguridad: ${fortaleza(pass)}` : fortaleza(pass)) : 'Mínimo 8 caracteres, una mayúscula y un número.'}>
                   <PasswordInput value={pass} onChange={(e) => setPass(e.target.value)} autoComplete="new-password" autoFocus />
                 </Field>
                 <Field label="Confirmar contraseña" error={pass2 && pass !== pass2 ? 'Las contraseñas no coinciden' : null}>
@@ -355,7 +355,7 @@ export function Registro() {
           <Field label="Dirección principal" className="full" error={err('direccion')}>
             <input className="input" value={f.direccion} onChange={set('direccion')} onBlur={blur('direccion')} />
           </Field>
-          <Field label="Contraseña" error={err('pass')} hint={`Fortaleza: ${fortaleza(f.pass)} · 8+ caracteres, mayúscula y número.`}>
+          <Field label="Contraseña" error={err('pass')} hint={!f.pass ? '8+ caracteres, mayúscula y número.' : contrasenaValida(f.pass) ? `Fortaleza: ${fortaleza(f.pass)}` : fortaleza(f.pass)}>
             <PasswordInput value={f.pass} onChange={set('pass')} onBlur={blur('pass')} autoComplete="new-password" />
           </Field>
           <Field label="Confirmar contraseña" error={err('pass2')}>

@@ -426,7 +426,7 @@ export function RegistroPrestador() {
             <Field label="Teléfono / WhatsApp" req error={errores.telefono}><input className="input" inputMode="tel" autoComplete="tel" value={f.telefono} placeholder="809-555-0000" onChange={set('telefono', telefono)} /></Field>
             <Field label="Correo electrónico" req hint="Será tu usuario para iniciar sesión." error={errores.email}><input className="input" type="email" autoComplete="email" value={f.email} onChange={set('email')} /></Field>
             <div />
-            <Field label="Contraseña" req hint={f.contrasena ? `Seguridad: ${fortaleza(f.contrasena)}` : 'Mínimo 8 caracteres, una mayúscula y un número'} error={errores.contrasena}>
+            <Field label="Contraseña" req hint={f.contrasena ? (contrasenaValida(f.contrasena) ? `Seguridad: ${fortaleza(f.contrasena)}` : fortaleza(f.contrasena)) : 'Mínimo 8 caracteres, una mayúscula y un número'} error={errores.contrasena}>
               <PasswordInput autoComplete="new-password" value={f.contrasena} onChange={set('contrasena')} />
             </Field>
             <Field label="Confirmar contraseña" req error={errores.confirmar}><PasswordInput autoComplete="new-password" value={f.confirmar} onChange={set('confirmar')} /></Field>

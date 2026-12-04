@@ -33,6 +33,8 @@ export const telefonoValido = (v = '') => /^(809|829|849)\d{7}$/.test(v.replace(
 export const contrasenaValida = (v = '') => v.length >= 8 && /[A-Z]/.test(v) && /\d/.test(v)
 
 export function fortaleza(v = '') {
+  const falta = [v.length < 8 && 'mínimo 8 caracteres', !/[A-Z]/.test(v) && 'una mayúscula', !/\d/.test(v) && 'un número'].filter(Boolean)
+  if (falta.length) return `Falta ${falta.join(', ')}`
   let p = 0
   if (v.length >= 8) p++
   if (/[A-Z]/.test(v)) p++
