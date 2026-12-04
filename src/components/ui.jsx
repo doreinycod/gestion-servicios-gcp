@@ -156,7 +156,7 @@ export function ImagenServicio({ imagen, icono = '🛠️', className = 'service
  * Lista de servicios con su imagen y botones para cambiarla o quitarla.
  * items: [{ id, nombre, imagen, respaldo, icono }] · ruta(id) → endpoint …/imagen (POST multipart / DELETE).
  */
-export function EditorImagenes({ items, ruta, onCambio, ayuda }) {
+export function EditorImagenes({ items, ruta, onCambio, ayuda, textoRespaldo = 'Usando la imagen del catálogo' }) {
   const [ocupado, setOcupado] = useState(null)
   const [error, setError] = useState('')
   const entrada = useRef(null)
@@ -194,7 +194,7 @@ export function EditorImagenes({ items, ruta, onCambio, ayuda }) {
           <ImagenServicio imagen={s.imagen || s.respaldo} icono={s.icono} className="service-thumb" alt={s.nombre} />
           <div className="grow">
             <div className="semibold small">{s.nombre}</div>
-            <div className="xs muted">{s.imagen ? 'Imagen propia' : s.respaldo ? 'Usando la imagen del catálogo' : 'Sin imagen (se muestra el icono)'}</div>
+            <div className="xs muted">{s.imagen ? 'Imagen propia' : s.respaldo ? textoRespaldo : 'Sin imagen (se muestra el icono)'}</div>
           </div>
           <button className="btn btn-outline btn-sm" disabled={ocupado === s.id} onClick={() => elegir(s.id)}>{ocupado === s.id ? 'Subiendo…' : s.imagen ? 'Cambiar' : 'Subir imagen'}</button>
           {s.imagen && <button className="link-btn small" disabled={ocupado === s.id} onClick={() => quitar(s.id)}>Quitar</button>}

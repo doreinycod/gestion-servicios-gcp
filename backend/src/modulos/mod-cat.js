@@ -37,6 +37,9 @@ rCatalogo.get('/servicios', autenticarOpcional, async (req, res) => {
   if (modalidad === 'Remoto') where.push("s.modalidad IN ('Remoto','Ambas')")
   const rows = await query(
     `SELECT s.*, c.nombre AS categoria, x.prestadores, x.calificacion,
+            (SELECT TOP 1 es.imagen FROM empleado_servicio es JOIN empleados e ON e.id_empleado = es.id_empleado
+              WHERE es.id_servicio = s.id_servicio AND es.imagen IS NOT NULL AND e.estado_aprobacion = 'Aprobado'
+              ORDER BY e.calificacion_promedio DESC) AS imagen_prestador,
             (SELECT COUNT(*) FROM solicitud_detalle d WHERE d.id_servicio = s.id_servicio) AS solicitudes
        FROM servicios s JOIN categorias_servicio c ON c.id_categoria = s.id_categoria
        OUTER APPLY (SELECT COUNT(*) AS prestadores, CAST(ROUND(AVG(CAST(e.calificacion_promedio AS DECIMAL(4,2))), 1) AS DECIMAL(3,1)) AS calificacion
@@ -46,7 +49,10 @@ rCatalogo.get('/servicios', autenticarOpcional, async (req, res) => {
       ORDER BY solicitudes DESC, s.id_servicio`,
     p,
   )
-  res.json(rows.map((s) => ({ ...s, codigo: codigoSrv(s.id_servicio), aplica_itbis: !!s.aplica_itbis })))
+  // imagen: la de la tarjeta; sin imagen del administrador (imagen_catalogo), la del prestador mejor calificado que tenga una
+  res.json(rows.map(({ imagen_prestador, ...s }) => ({
+    ...s, imagen: s.imagen || imagen_prestador, imagen_catalogo: s.imagen, codigo: codigoSrv(s.id_servicio), aplica_itbis: !!s.aplica_itbis,
+  })))
 })
 
 rCatalogo.get('/servicios/:id', autenticarOpcional, async (req, res) => {

@@ -621,8 +621,9 @@ function ImagenesCatalogo() {
       {servs.error && <div className="alert alert-err mb-12">{servs.error.message}</div>}
       <EditorImagenes
         ayuda="La imagen aparece en la tarjeta del servicio en el catálogo. Cada prestador puede subir además la suya desde su perfil. JPG, PNG o WebP de hasta 3 MB."
-        items={(servs.data || []).map((s) => ({ id: s.id_servicio, nombre: `${s.nombre} · ${s.categoria}`, imagen: s.imagen, icono: s.icono || '🛠️' }))}
+        items={(servs.data || []).map((s) => ({ id: s.id_servicio, nombre: `${s.nombre} · ${s.categoria}`, imagen: s.imagen_catalogo, respaldo: s.imagen, icono: s.icono || '🛠️' }))}
         ruta={(id) => `/catalogo/servicios/${id}/imagen`}
+        textoRespaldo="Usando la imagen de un prestador"
         onCambio={servs.recargar}
       />
     </div>
