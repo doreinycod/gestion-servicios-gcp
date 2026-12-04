@@ -114,7 +114,7 @@ export function Catalogo() {
           <div className="grid g-3">
             {lista.map((s) => (
               <div key={s.id_servicio} className="card service-card">
-                <ImagenServicio imagen={s.imagen} icono={s.icono || iconoCat[s.categoria] || '🛠️'} alt={s.nombre} />
+                <ImagenServicio imagen={s.imagen} icono={s.icono || iconoCat[s.categoria] || '🛠️'} alt={s.nombre} ampliable />
                 <div className="row between"><span className="cat-pill">{s.categoria}</span><span className="xs muted">{modalidadLabel({ cat: s.categoria, modalidad: s.modalidad })}</span></div>
                 <div className="semibold">{s.nombre}</div>
                 <div className="xs muted">{s.calificacion ? <><span className="rating">★</span> {s.calificacion} · </> : ''}{s.prestadores} prestadores</div>

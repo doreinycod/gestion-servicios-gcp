@@ -145,11 +145,22 @@ export function QrDgii({ url, size = 110 }) {
   return src ? <img src={src} width={size} height={size} alt="Código QR de consulta en la DGII" /> : <div style={{ width: size, height: size }} />
 }
 
-/** Imagen de un servicio; sin imagen muestra el icono (emoji). */
-export function ImagenServicio({ imagen, icono = '🛠️', className = 'service-img', alt = '' }) {
-  return imagen
-    ? <div className={className}><img src={imagen} alt={alt} loading="lazy" /></div>
-    : <div className={className}>{icono}</div>
+/**
+ * Imagen de un servicio; sin imagen muestra el icono (emoji).
+ * ampliable: botón ⋯ en la esquina que, al pasar el mouse (o tocarlo en el celular), despliega la imagen completa.
+ */
+export function ImagenServicio({ imagen, icono = '🛠️', className = 'service-img', alt = '', ampliable = false }) {
+  const [abierta, setAbierta] = useState(false)
+  if (!imagen) return <div className={className}>{icono}</div>
+  if (!ampliable) return <div className={className}><img src={imagen} alt={alt} loading="lazy" /></div>
+  return (
+    <div className="img-ampliable" onMouseLeave={() => setAbierta(false)}>
+      <div className={className}><img src={imagen} alt={alt} loading="lazy" /></div>
+      <button type="button" className="img-mas" aria-label="Ver imagen completa" aria-expanded={abierta}
+        onMouseEnter={() => setAbierta(true)} onClick={() => setAbierta((a) => !a)}>⋯</button>
+      {abierta && <div className="img-completa"><img src={imagen} alt={alt} /></div>}
+    </div>
+  )
 }
 
 /**
