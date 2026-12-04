@@ -59,7 +59,7 @@ steps:
       - --add-volume-mount=volume=datos,mount-path=/datos
       # Configuración sin secretos (despliegue/cloudrun.env.yaml) y secretos desde Secret Manager
       - --env-vars-file=despliegue/cloudrun.env.yaml
-      - --update-secrets=DB_PASSWORD=db-password:latest,JWT_SECRET=jwt-secret:latest,ECF_API_KEY=ecf-api-key:latest,GEMINI_API_KEY=gemini-api-key:latest,PAYPAL_CLIENT_SECRET=paypal-client-secret:latest,TAREAS_TOKEN=tareas-token:latest
+      - --update-secrets=DB_PASSWORD=db-password:latest,JWT_SECRET=jwt-secret:latest,ECF_API_KEY=ecf-api-key:latest,GEMINI_API_KEY=gemini-api-key:latest,PAYPAL_CLIENT_SECRET=paypal-client-secret:latest,TAREAS_TOKEN=tareas-token:latest,SMTP_PASS=smtp-pass:latest
       - --labels=commit=${_TAG}
 
 images:

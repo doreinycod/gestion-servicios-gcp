@@ -94,6 +94,7 @@ existe gcloud secrets describe tareas-token || openssl rand -hex 32 | tr -d '\n'
 secreto ecf-api-key "Clave de la plataforma e-CF (ECF_API_KEY)"
 secreto gemini-api-key "Clave de Gemini (GEMINI_API_KEY)"
 secreto paypal-client-secret "Secreto de PayPal (PAYPAL_CLIENT_SECRET; Enter para dejar PayPal simulado)"
+secreto smtp-pass "Contraseña de aplicación del correo SMTP (SMTP_PASS; en Gmail: myaccount.google.com/apppasswords)"
 
 echo "▶ 8/8 Workload Identity Federation para GitHub Actions…"
 existe gcloud iam workload-identity-pools describe github --location=global || \

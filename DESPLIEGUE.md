@@ -117,7 +117,15 @@ Desde aquí, **cada push a `main` despliega solo**. Para volver a una versión a
   printf 'NUEVO_VALOR' | gcloud secrets versions add gemini-api-key --data-file=-
   ```
   Luego vuelve a desplegar.
-  Para agregar uno nuevo (por ejemplo `SMTP_PASS` o `ANTHROPIC_API_KEY`): créalo con `gcloud secrets create` y agrégalo a `--update-secrets` en `cloudbuild.yaml`.
+  Para agregar uno nuevo (por ejemplo `ANTHROPIC_API_KEY`): créalo con `gcloud secrets create` y agrégalo a `--update-secrets` en `cloudbuild.yaml`.
+- **Correo (¿Olvidaste tu contraseña?):** el enlace con el token se envía por SMTP al correo del usuario.
+  1. En la cuenta de Gmail que enviará los correos: activa la verificación en 2 pasos y crea una **contraseña de aplicación** en <https://myaccount.google.com/apppasswords>.
+  2. Pon el correo en `SMTP_USER` de `despliegue/cloudrun.env.yaml`.
+  3. Guarda la contraseña de aplicación en el secreto `smtp-pass` (debe existir **antes** de desplegar, porque `cloudbuild.yaml` lo usa):
+     ```bash
+     printf 'xxxxxxxxxxxxxxxx' | gcloud secrets create smtp-pass --data-file=-
+     ```
+  En local: completa `SMTP_USER` y `SMTP_PASS` en `backend/.env` y prueba con `npm run correo:prueba -- tu@correo.com`.
 - **Costos aproximados:**
   - **Cloud SQL Express** (1 vCPU, 3.75 GB): ~US$ 50/mes. Es lo más caro; no se apaga solo.
   - **Cloud Run** escalando a 0: centavos a pocos dólares, porque solo cobra mientras atiende. La capa gratuita cubre 2 millones de peticiones al mes.

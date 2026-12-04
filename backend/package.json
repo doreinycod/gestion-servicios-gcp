@@ -11,7 +11,8 @@
     "db:ajustes": "node src/scripts/init-db.js",
     "db:seed": "node src/scripts/seed.js",
     "db:limpiar": "node src/scripts/limpiar-transacciones.js",
-    "db:restablecer": "node src/scripts/restablecer-contrasena.js"
+    "db:restablecer": "node src/scripts/restablecer-contrasena.js",
+    "correo:prueba": "node src/scripts/probar-correo.js"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.133.0",
