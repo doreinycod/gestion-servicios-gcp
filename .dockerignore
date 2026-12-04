@@ -14,3 +14,4 @@ Dockerfile
 cloudbuild.yaml
 despliegue
 docker-compose.yml
+backend/imagenes

@@ -3,7 +3,7 @@
 import { useState, useEffect } from 'react'
 import { useNavigate, useSearchParams, useParams } from 'react-router-dom'
 import { Page } from '../components/Layout'
-import { Stepper, Avatar, Badge, Field, Modal, Chips, Kpi, Stars } from '../components/ui'
+import { Stepper, Avatar, Badge, Field, Modal, Chips, Kpi, Stars, EditorImagenes } from '../components/ui'
 import { resenas, solicitudesAdmin } from '../data/mock'
 import { money, num, isoDia, dia, diaDeFecha, diaSemana, fechaHora, hace, hora12, manana, restante } from '../lib/format'
 import { ReportarEfectivo } from './mod-pag'
@@ -743,7 +743,25 @@ export function PerfilPrestadorPropio() {
         </div>
         <div className="row end mt-16"><button className="btn btn-primary">Guardar cambios</button></div>
       </div>
+      <ImagenesMisServicios />
     </Page>
+  )
+}
+
+/** Imagen propia del prestador para cada servicio que ofrece (se ve en su perfil y en la lista de prestadores). */
+function ImagenesMisServicios() {
+  const servs = useApi('/prestador/servicios')
+  return (
+    <div className="card mt-16">
+      <div className="card-title">🖼️ Imágenes de mis servicios</div>
+      {servs.error && <div className="alert alert-err mb-12">{servs.error.message}</div>}
+      <EditorImagenes
+        ayuda="Muestra tu trabajo: la imagen aparece en tu perfil y cuando el cliente ve los prestadores de ese servicio. JPG, PNG o WebP de hasta 3 MB."
+        items={(servs.data || []).map((s) => ({ id: s.id_servicio, nombre: s.nombre, imagen: s.imagen, respaldo: s.imagen_catalogo, icono: s.icono || '🛠️' }))}
+        ruta={(id) => `/prestador/servicios/${id}/imagen`}
+        onCambio={servs.recargar}
+      />
+    </div>
   )
 }
 

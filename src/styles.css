@@ -331,7 +331,12 @@ img { max-width: 100%; }
 .service-card { padding: 12px; display: flex; flex-direction: column; gap: 6px; }
 .service-img {
   height: 92px; border-radius: 8px; background: linear-gradient(135deg, #b9dcc6, #e3f1e7);
-  display: grid; place-items: center; font-size: 34px; margin-bottom: 4px;
+  display: grid; place-items: center; font-size: 34px; margin-bottom: 4px; overflow: hidden;
+}
+.service-img img, .service-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.service-thumb {
+  width: 56px; height: 56px; flex: none; border-radius: 8px; overflow: hidden; background: linear-gradient(135deg, #b9dcc6, #e3f1e7);
+  display: grid; place-items: center; font-size: 22px;
 }
 .cat-pill { font-size: 10.5px; padding: 1px 8px; border-radius: 999px; background: var(--green-100); color: var(--green-800); border: 1px solid var(--green-200); }
 .rating { color: #e8a317; font-size: 12px; }

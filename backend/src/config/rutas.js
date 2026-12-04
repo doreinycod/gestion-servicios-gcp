@@ -8,3 +8,5 @@ const base = process.env.DATOS_DIR ? path.resolve(process.env.DATOS_DIR) : path.
 export const DIR_UPLOADS = path.join(base, 'uploads')
 /** XML de los e-CF generados en modo simulado. */
 export const DIR_ECF = path.join(base, 'storage', 'ecf')
+/** Imágenes públicas de los servicios (catálogo y prestadores). */
+export const DIR_IMAGENES = path.join(base, 'imagenes')

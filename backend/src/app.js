@@ -6,7 +6,7 @@ import multer from 'multer'
 import { verificarConexion } from './config/db.js'
 import { autenticar, soloRol } from './middleware/auth.js'
 import { HttpError } from './lib/http.js'
-import { DIR_UPLOADS } from './config/rutas.js'
+import { DIR_UPLOADS, DIR_IMAGENES } from './config/rutas.js'
 // Un archivo por módulo funcional (sección 16.2)
 import { router as modCat } from './modulos/mod-cat.js'
 import { router as modSol } from './modulos/mod-sol.js'
@@ -43,6 +43,11 @@ app.use('/api', modAdm) // /auth, /notificaciones, /admin (va al final: /admin e
 // Comprobantes y documentos adjuntos: solo administradores (contienen datos sensibles)
 app.get('/api/archivos/:nombre', autenticar, soloRol('Administrador'), (req, res) => {
   res.sendFile(path.join(DIR_UPLOADS, path.basename(req.params.nombre)), (e) => e && res.status(404).json({ error: 'Archivo no encontrado' }))
+})
+
+// Imágenes de los servicios: públicas (catálogo y perfiles); el nombre es aleatorio y no se reutiliza
+app.get('/api/imagenes/:nombre', (req, res) => {
+  res.sendFile(path.join(DIR_IMAGENES, path.basename(req.params.nombre)), { maxAge: '30d', immutable: true }, (e) => e && !res.headersSent && res.status(404).json({ error: 'Imagen no encontrada' }))
 })
 
 app.use('/api', (_req, res) => res.status(404).json({ error: 'Ruta no encontrada' }))

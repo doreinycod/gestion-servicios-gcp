@@ -9,6 +9,7 @@ import { badRequest, conflict, notFound, validar } from '../lib/http.js'
 import { auditar } from './mod-adm.js'
 import { crearOrden, paypalSimulado } from './mod-pag.js'
 import { round2, calcularTotales } from '../lib/fiscal.js'
+import { uploadImagen, urlImagen, borrarImagen } from '../lib/upload.js'
 
 const rCatalogo = Router()
 const esAdmin = (req) => req.usuario?.nombre_rol === 'Administrador'
@@ -108,6 +109,27 @@ rCatalogo.patch('/servicios/:id/estado', autenticar, soloRol('Administrador'), a
   res.json({ ok: true })
 })
 
+// Imagen de la tarjeta del catálogo (multipart, campo "imagen"). Sin imagen se muestra el icono.
+rCatalogo.post('/servicios/:id/imagen', autenticar, soloRol('Administrador'), uploadImagen.single('imagen'), async (req, res) => {
+  if (!req.file) throw badRequest('Seleccione una imagen')
+  const s = await one('SELECT id_servicio, imagen FROM servicios WHERE id_servicio = ?', [req.params.id])
+  if (!s) { borrarImagen(urlImagen(req.file)); throw notFound('Servicio no encontrado') }
+  const imagen = urlImagen(req.file)
+  await exec('UPDATE servicios SET imagen = ? WHERE id_servicio = ?', [imagen, s.id_servicio])
+  borrarImagen(s.imagen)
+  await auditar(req, 'Imagen del servicio actualizada', 'servicios', s.id_servicio)
+  res.json({ imagen })
+})
+
+rCatalogo.delete('/servicios/:id/imagen', autenticar, soloRol('Administrador'), async (req, res) => {
+  const s = await one('SELECT id_servicio, imagen FROM servicios WHERE id_servicio = ?', [req.params.id])
+  if (!s) throw notFound('Servicio no encontrado')
+  await exec('UPDATE servicios SET imagen = NULL WHERE id_servicio = ?', [s.id_servicio])
+  borrarImagen(s.imagen)
+  await auditar(req, 'Imagen del servicio quitada', 'servicios', s.id_servicio)
+  res.json({ ok: true })
+})
+
 // Prestador con membresía vigente que lo destaca en el catálogo (1/0), sobre el alias e
 const SQL_DESTACADO = `IIF(EXISTS (SELECT 1 FROM clientes cm JOIN suscripciones sm ON sm.id_cliente = cm.id_cliente JOIN planes pm ON pm.id_plan = sm.id_plan
    WHERE cm.id_usuario = e.id_usuario AND pm.dirigido_a = 'Prestador' AND pm.destacado = 1
@@ -123,11 +145,12 @@ rCatalogo.get('/prestadores', async (req, res) => {
   if (zona) { where.push('e.zona_cobertura LIKE ?'); p.push(`%${zona}%`) }
   res.json(await query(
     `SELECT TOP (?) e.id_empleado, u.nombre, u.apellido, e.especialidad, e.tarifa_hora, e.zona_cobertura, e.calificacion_promedio,
-            e.total_resenas, e.estado_disponibilidad, e.anios_experiencia, c.nombre AS categoria, ${SQL_DESTACADO} AS destacado
+            e.total_resenas, e.estado_disponibilidad, e.anios_experiencia, c.nombre AS categoria, ${SQL_DESTACADO} AS destacado,
+            ${servicio ? '(SELECT es.imagen FROM empleado_servicio es WHERE es.id_empleado = e.id_empleado AND es.id_servicio = ?)' : 'NULL'} AS imagen_servicio
        FROM empleados e JOIN usuarios u ON u.id_usuario = e.id_usuario JOIN categorias_servicio c ON c.id_categoria = e.id_categoria
       WHERE ${where.join(' AND ')}
       ORDER BY destacado DESC, e.calificacion_promedio DESC, e.total_resenas DESC`,
-    [Math.min(Number(limite) || 50, 100), ...p],
+    [Math.min(Number(limite) || 50, 100), ...(servicio ? [Number(servicio)] : []), ...p],
   ))
 })
 
@@ -141,7 +164,7 @@ rCatalogo.get('/prestadores/:id', async (req, res) => {
   )
   if (!e) throw notFound('Prestador no encontrado')
   const servicios = await query(
-    `SELECT s.id_servicio, s.nombre, s.modalidad, s.duracion_estimada, s.precio_base FROM empleado_servicio es
+    `SELECT s.id_servicio, s.nombre, s.modalidad, s.duracion_estimada, s.precio_base, COALESCE(es.imagen, s.imagen) AS imagen, s.icono FROM empleado_servicio es
        JOIN servicios s ON s.id_servicio = es.id_servicio WHERE es.id_empleado = ? AND s.estado = 'Publicado'`,
     [e.id_empleado],
   )

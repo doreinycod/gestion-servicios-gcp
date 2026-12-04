@@ -3,7 +3,7 @@
 import { useState } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { Page } from '../components/Layout'
-import { Avatar, Chips, Stars, Badge, Stepper, Field, Modal, PasswordInput } from '../components/ui'
+import { Avatar, Chips, Stars, Badge, Stepper, Field, Modal, PasswordInput, ImagenServicio, EditorImagenes } from '../components/ui'
 import { servicios, modalidadLabel } from '../data/mock'
 import { money0, money, num, dia, diaDeFecha, hace, hora12, isoDia, manana } from '../lib/format'
 import { useApi } from '../lib/useApi'
@@ -114,7 +114,7 @@ export function Catalogo() {
           <div className="grid g-3">
             {lista.map((s) => (
               <div key={s.id_servicio} className="card service-card">
-                <div className="service-img">{s.icono || iconoCat[s.categoria] || '🛠️'}</div>
+                <ImagenServicio imagen={s.imagen} icono={s.icono || iconoCat[s.categoria] || '🛠️'} alt={s.nombre} />
                 <div className="row between"><span className="cat-pill">{s.categoria}</span><span className="xs muted">{modalidadLabel({ cat: s.categoria, modalidad: s.modalidad })}</span></div>
                 <div className="semibold">{s.nombre}</div>
                 <div className="xs muted">{s.calificacion ? <><span className="rating">★</span> {s.calificacion} · </> : ''}{s.prestadores} prestadores</div>
@@ -159,6 +159,7 @@ export function ListaPrestadores({ servicio, onClose }) {
         <div key={p.id_empleado} className="row" style={{ padding: '8px 0', borderBottom: '1px solid #edf1ee' }}>
           <Avatar ini={`${p.nombre[0]}${p.apellido[0]}`} size="sm" />
           <div className="grow"><div className="semibold small">{p.nombre} {p.apellido} {p.destacado ? <Badge color="yellow">Destacado</Badge> : null}</div><div className="xs muted">★ {p.calificacion_promedio} ({p.total_resenas}) · {money0(p.tarifa_hora)}/h · {p.zona_cobertura}</div></div>
+          {p.imagen_servicio && <ImagenServicio imagen={p.imagen_servicio} className="service-thumb" alt={servicio.nombre} />}
           <button className="btn btn-outline btn-sm" onClick={() => navigate(`/prestadores/${p.id_empleado}?servicio=${servicio.id_servicio}`)}>Ver perfil</button>
         </div>
       ))}
@@ -222,7 +223,7 @@ export function PerfilPrestador() {
                 <tbody>
                   {p.servicios.map((s) => (
                     <tr key={s.id_servicio} className="clickable" onClick={() => setSel(s.id_servicio)}>
-                      <td className={servicioSel?.id_servicio === s.id_servicio ? 'semibold' : ''}>{s.nombre}</td>
+                      <td className={servicioSel?.id_servicio === s.id_servicio ? 'semibold' : ''}><div className="row" style={{ gap: 10 }}><ImagenServicio imagen={s.imagen} icono={s.icono || '🛠️'} className="service-thumb" alt={s.nombre} />{s.nombre}</div></td>
                       <td>{s.modalidad}</td><td>{s.duracion_estimada ? `${s.duracion_estimada / 60} h` : '—'}</td><td className="num">{money(s.precio_base)}</td>
                       <td><input type="radio" readOnly checked={servicioSel?.id_servicio === s.id_servicio} style={{ accentColor: 'var(--green-800)' }} /></td>
                     </tr>
@@ -606,7 +607,25 @@ export function CatalogoAdmin() {
           </div>
         </div>
       </div>
+      <ImagenesCatalogo />
     </Page>
+  )
+}
+
+/** Imágenes de las tarjetas del catálogo (las que ve el cliente). */
+function ImagenesCatalogo() {
+  const servs = useApi('/catalogo/servicios')
+  return (
+    <div className="card mt-16">
+      <div className="card-title">🖼️ Imágenes del catálogo</div>
+      {servs.error && <div className="alert alert-err mb-12">{servs.error.message}</div>}
+      <EditorImagenes
+        ayuda="La imagen aparece en la tarjeta del servicio en el catálogo. Cada prestador puede subir además la suya desde su perfil. JPG, PNG o WebP de hasta 3 MB."
+        items={(servs.data || []).map((s) => ({ id: s.id_servicio, nombre: `${s.nombre} · ${s.categoria}`, imagen: s.imagen, icono: s.icono || '🛠️' }))}
+        ruta={(id) => `/catalogo/servicios/${id}/imagen`}
+        onCambio={servs.recargar}
+      />
+    </div>
   )
 }
 

@@ -1,5 +1,6 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import QRCode from 'qrcode'
+import { post, del } from '../lib/api'
 
 const COLORES = {
   Publicado: 'green', Activo: 'green', Activa: 'green', Aprobado: 'green', Confirmado: 'green', Completado: 'green',
@@ -142,4 +143,64 @@ export function QrDgii({ url, size = 110 }) {
     return () => { vivo = false }
   }, [url, size])
   return src ? <img src={src} width={size} height={size} alt="Código QR de consulta en la DGII" /> : <div style={{ width: size, height: size }} />
+}
+
+/** Imagen de un servicio; sin imagen muestra el icono (emoji). */
+export function ImagenServicio({ imagen, icono = '🛠️', className = 'service-img', alt = '' }) {
+  return imagen
+    ? <div className={className}><img src={imagen} alt={alt} loading="lazy" /></div>
+    : <div className={className}>{icono}</div>
+}
+
+/**
+ * Lista de servicios con su imagen y botones para cambiarla o quitarla.
+ * items: [{ id, nombre, imagen, respaldo, icono }] · ruta(id) → endpoint …/imagen (POST multipart / DELETE).
+ */
+export function EditorImagenes({ items, ruta, onCambio, ayuda }) {
+  const [ocupado, setOcupado] = useState(null)
+  const [error, setError] = useState('')
+  const entrada = useRef(null)
+  const objetivo = useRef(null)
+
+  const elegir = (id) => { objetivo.current = id; setError(''); entrada.current?.click() }
+  const subir = async (e) => {
+    const archivo = e.target.files?.[0]
+    e.target.value = ''
+    if (!archivo) return
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(archivo.type) || archivo.size > 3 * 1024 * 1024) {
+      return setError('La imagen debe ser JPG, PNG o WebP de hasta 3 MB.')
+    }
+    const id = objetivo.current
+    setOcupado(id)
+    try {
+      const fd = new FormData()
+      fd.append('imagen', archivo)
+      await post(ruta(id), fd)
+      onCambio?.()
+    } catch (e2) { setError(e2.message) } finally { setOcupado(null) }
+  }
+  const quitar = async (id) => {
+    setOcupado(id); setError('')
+    try { await del(ruta(id)); onCambio?.() } catch (e2) { setError(e2.message) } finally { setOcupado(null) }
+  }
+
+  return (
+    <div className="col" style={{ gap: 10 }}>
+      {ayuda && <div className="xs muted">{ayuda}</div>}
+      {error && <div className="alert alert-err xs">{error}</div>}
+      <input ref={entrada} type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={subir} />
+      {items.map((s) => (
+        <div key={s.id} className="row" style={{ gap: 12 }}>
+          <ImagenServicio imagen={s.imagen || s.respaldo} icono={s.icono} className="service-thumb" alt={s.nombre} />
+          <div className="grow">
+            <div className="semibold small">{s.nombre}</div>
+            <div className="xs muted">{s.imagen ? 'Imagen propia' : s.respaldo ? 'Usando la imagen del catálogo' : 'Sin imagen (se muestra el icono)'}</div>
+          </div>
+          <button className="btn btn-outline btn-sm" disabled={ocupado === s.id} onClick={() => elegir(s.id)}>{ocupado === s.id ? 'Subiendo…' : s.imagen ? 'Cambiar' : 'Subir imagen'}</button>
+          {s.imagen && <button className="link-btn small" disabled={ocupado === s.id} onClick={() => quitar(s.id)}>Quitar</button>}
+        </div>
+      ))}
+      {!items.length && <div className="small muted">No hay servicios.</div>}
+    </div>
+  )
 }

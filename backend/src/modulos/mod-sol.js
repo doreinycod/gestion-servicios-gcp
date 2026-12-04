@@ -8,6 +8,7 @@ import { Router } from 'express'
 import { autenticar, autenticarOpcional, soloRol } from '../middleware/auth.js'
 import { badRequest, conflict, forbidden, notFound, validar } from '../lib/http.js'
 import { codigoAleatorio } from '../lib/fiscal.js'
+import { uploadImagen, urlImagen, borrarImagen } from '../lib/upload.js'
 import { totalesSolicitud, cotizar, estadoCobro, textoCobro, SQL_DOCUMENTO_PAGO } from '../lib/totales.js'
 import { ajustesCobro, cargarComision, reversarComision, acreditarSinPago } from '../lib/comisiones.js'
 
@@ -677,10 +678,45 @@ rPrestador.put('/perfil', async (req, res) => {
       [b.especialidad || null, tarifa ?? null, b.zona_cobertura ? String(b.zona_cobertura).slice(0, 500) : null, b.horario || null,
         b.presentacion ? String(b.presentacion).slice(0, 500) : null, req.usuario.id_empleado], cx)
     if (Array.isArray(b.servicios)) {
-      await exec('DELETE FROM empleado_servicio WHERE id_empleado = ?', [req.usuario.id_empleado], cx)
-      for (const s of new Set(b.servicios.map(Number))) await exec('INSERT INTO empleado_servicio (id_empleado, id_servicio) VALUES (?, ?)', [req.usuario.id_empleado, s], cx)
+      // Solo quita los que ya no ofrece y agrega los nuevos: los que siguen conservan su imagen
+      const nuevos = [...new Set(b.servicios.map(Number))]
+      const fuera = nuevos.length ? `AND id_servicio NOT IN (${nuevos.map(() => '?').join(',')})` : ''
+      const quitados = await query(`SELECT imagen FROM empleado_servicio WHERE id_empleado = ? ${fuera}`, [req.usuario.id_empleado, ...nuevos], cx)
+      await exec(`DELETE FROM empleado_servicio WHERE id_empleado = ? ${fuera}`, [req.usuario.id_empleado, ...nuevos], cx)
+      for (const s of nuevos) {
+        await exec('IF NOT EXISTS (SELECT 1 FROM empleado_servicio WHERE id_empleado = ? AND id_servicio = ?) INSERT INTO empleado_servicio (id_empleado, id_servicio) VALUES (?, ?)',
+          [req.usuario.id_empleado, s, req.usuario.id_empleado, s], cx)
+      }
+      quitados.forEach((q) => borrarImagen(q.imagen))
     }
   })
+  res.json({ ok: true })
+})
+
+// Servicios que ofrece el prestador, con su imagen (sin imagen propia se ve la del catálogo o el icono)
+rPrestador.get('/servicios', async (req, res) => {
+  res.json(await query(
+    `SELECT s.id_servicio, s.nombre, s.icono, s.imagen AS imagen_catalogo, es.imagen, c.nombre AS categoria
+       FROM empleado_servicio es JOIN servicios s ON s.id_servicio = es.id_servicio JOIN categorias_servicio c ON c.id_categoria = s.id_categoria
+      WHERE es.id_empleado = ? ORDER BY s.nombre`, [req.usuario.id_empleado]))
+})
+
+/** Imagen propia del prestador para un servicio que ofrece (multipart, campo "imagen"). */
+rPrestador.post('/servicios/:id/imagen', uploadImagen.single('imagen'), async (req, res) => {
+  if (!req.file) throw badRequest('Seleccione una imagen')
+  const imagen = urlImagen(req.file)
+  const es = await one('SELECT imagen FROM empleado_servicio WHERE id_empleado = ? AND id_servicio = ?', [req.usuario.id_empleado, req.params.id])
+  if (!es) { borrarImagen(imagen); throw notFound('No ofreces ese servicio') }
+  await exec('UPDATE empleado_servicio SET imagen = ? WHERE id_empleado = ? AND id_servicio = ?', [imagen, req.usuario.id_empleado, req.params.id])
+  borrarImagen(es.imagen)
+  res.json({ imagen })
+})
+
+rPrestador.delete('/servicios/:id/imagen', async (req, res) => {
+  const es = await one('SELECT imagen FROM empleado_servicio WHERE id_empleado = ? AND id_servicio = ?', [req.usuario.id_empleado, req.params.id])
+  if (!es) throw notFound('No ofreces ese servicio')
+  await exec('UPDATE empleado_servicio SET imagen = NULL WHERE id_empleado = ? AND id_servicio = ?', [req.usuario.id_empleado, req.params.id])
+  borrarImagen(es.imagen)
   res.json({ ok: true })
 })
 
