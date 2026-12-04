@@ -123,12 +123,13 @@ rAuth.post('/login', async (req, res) => {
 
 // ---------- ADM-P01 · ¿Olvidaste tu contraseña? ----------
 const MIN_VIGENCIA_ENLACE = 30
-const MAX_ENLACES_HORA = 3
+const MAX_ENLACES = 5
+const MIN_VENTANA_ENLACES = 15
 const hashToken = (t) => crypto.createHash('sha256').update(String(t)).digest('hex')
 
 /**
  * Pide el enlace para restablecer la contraseña. Siempre responde lo mismo (exista o no el correo),
- * para no revelar qué correos están registrados. Máximo 3 enlaces por hora por cuenta.
+ * para no revelar qué correos están registrados. Máximo 5 enlaces cada 15 minutos por cuenta.
  */
 rAuth.post('/olvide', async (req, res) => {
   const email = String(req.body.email || '').trim().toLowerCase()
@@ -136,8 +137,8 @@ rAuth.post('/olvide', async (req, res) => {
   const generica = { ok: true, mensaje: `Si el correo está registrado, te enviamos un enlace para crear una nueva contraseña. Vence en ${MIN_VIGENCIA_ENLACE} minutos.` }
   const u = await one("SELECT id_usuario, nombre, email, estado FROM usuarios WHERE email = ?", [email])
   if (!u || u.estado === 'Inactivo') return res.json(generica)
-  const recientes = await one(`SELECT COUNT(*) AS n FROM restablecimientos_contrasena WHERE id_usuario = ? AND fecha_solicitud >= DATEADD(HOUR, -1, ${AHORA})`, [u.id_usuario])
-  if (recientes.n >= MAX_ENLACES_HORA) return res.json(generica)
+  const recientes = await one(`SELECT COUNT(*) AS n FROM restablecimientos_contrasena WHERE id_usuario = ? AND fecha_solicitud >= DATEADD(MINUTE, -?, ${AHORA})`, [u.id_usuario, MIN_VENTANA_ENLACES])
+  if (recientes.n >= MAX_ENLACES) return res.json(generica)
 
   const token = crypto.randomBytes(32).toString('base64url')
   await transaction(async (cx) => {
