@@ -1,6 +1,6 @@
 // MOD-ADM · Administración
 // ADM-P01 Acceso y registro · Mi perfil · ADM-P02 Dashboard · ADM-P03 Aprobación de prestadores · ADM-P04 Usuarios y roles · ADM-P05 Reportes · Configuración
-import { useEffect, useRef, useState } from 'react'
+import { Fragment, useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { useSession, CUENTAS_DEMO, INICIO_POR_ROL } from '../components/session'
 import { get, leerSesion, patch, post } from '../lib/api'
@@ -1214,6 +1214,171 @@ export function Configuracion() {
             <Field label="Límite IA (mensajes/hora)"><input className="input" inputMode="numeric" defaultValue="30" onInput={soloEntero} /></Field>
           </div>
           <div className="row end"><button className="btn btn-primary">Guardar</button></div>
+        </div>
+      </div>
+    </Page>
+  )
+}
+
+// ADM-P06 · Auditoría: historial de todo lo que hizo cada usuario (solo administrador)
+const ROLES_AUDITORIA = [
+  { value: '', label: 'Todos' }, { value: 'Administrador', label: 'Administradores' }, { value: 'Empleado', label: 'Prestadores' },
+  { value: 'Cliente', label: 'Clientes' }, { value: 'Sistema', label: 'Sistema' },
+]
+const ROL_AUDITORIA = { Administrador: ['Administrador', 'purple'], Empleado: ['Prestador', 'blue'], Cliente: ['Cliente', 'green'] }
+const leerJson = (t) => { try { return t ? JSON.parse(t) : null } catch { return t } }
+const textoValor = (v) => (v === null || v === undefined || v === '' ? '—' : typeof v === 'object' ? JSON.stringify(v) : String(v))
+
+function RolAuditoria({ rol }) {
+  const [t, c] = ROL_AUDITORIA[rol] || ['Sistema', 'gray']
+  return <Badge color={c}>{t}</Badge>
+}
+
+/** Antes / después de un evento de la bitácora, campo por campo. */
+function DetalleAuditoria({ e }) {
+  const antes = leerJson(e.valor_anterior)
+  const nuevo = leerJson(e.valor_nuevo)
+  const ruta = nuevo?.ruta
+  const despues = ruta ? nuevo.datos : nuevo
+  const esObj = (v) => v && typeof v === 'object' && !Array.isArray(v)
+  if (!antes && !despues) return <div className="xs muted">{ruta ? `${ruta} · sin datos adicionales` : 'Sin detalle de valores para esta acción.'}</div>
+  if ((antes && !esObj(antes)) || (despues && !esObj(despues))) {
+    return <pre className="xs" style={{ whiteSpace: 'pre-wrap', margin: 0 }}>{textoValor(antes)}{'\n→ '}{textoValor(despues)}</pre>
+  }
+  const campos = [...new Set([...Object.keys(antes || {}), ...Object.keys(despues || {})])]
+  return (
+    <div>
+      {ruta && <div className="xs muted mb-8">Solicitud: <code>{ruta}</code></div>}
+      <table className="table">
+        <thead><tr><th>Campo</th>{antes && <th>Antes</th>}<th>{antes ? 'Después' : 'Valor'}</th></tr></thead>
+        <tbody>
+          {campos.map((k) => {
+            const a = textoValor(antes?.[k]), d = textoValor(despues?.[k])
+            const cambio = antes && a !== d
+            return (
+              <tr key={k}>
+                <td className="semibold nowrap">{k}</td>
+                {antes && <td className="xs" style={{ wordBreak: 'break-word', color: cambio ? 'var(--red)' : undefined }}>{a}</td>}
+                <td className="xs" style={{ wordBreak: 'break-word', color: cambio ? 'var(--green-800)' : undefined, fontWeight: cambio ? 600 : undefined }}>{d}</td>
+              </tr>
+            )
+          })}
+        </tbody>
+      </table>
+    </div>
+  )
+}
+
+export function Auditoria() {
+  const [filtros, setFiltros] = useState(() => ({ q: '', id_usuario: '', rol: '', entidad: '', desde: isoDia(new Date(Date.now() - 30 * 864e5)), hasta: isoDia() }))
+  const [texto, setTexto] = useState('')
+  const [pagina, setPagina] = useState(1)
+  const [abierto, setAbierto] = useState(null)
+  const opciones = useApi('/admin/bitacora/opciones')
+  const cambiar = (c) => { setFiltros((f) => ({ ...f, ...c })); setPagina(1); setAbierto(null) }
+  // La búsqueda se aplica al dejar de escribir
+  useEffect(() => {
+    if (texto === filtros.q) return
+    const t = setTimeout(() => { setFiltros((f) => ({ ...f, q: texto })); setPagina(1); setAbierto(null) }, 400)
+    return () => clearTimeout(t)
+  }, [texto, filtros.q])
+  const params = new URLSearchParams(Object.entries({ ...filtros, pagina, tam: 50 }).filter(([, v]) => v !== '')).toString()
+  const datos = useApi(`/admin/bitacora?${params}`)
+  const d = datos.data
+  const paginas = Math.max(Math.ceil((d?.total || 0) / (d?.tam || 50)), 1)
+  const usuarioSel = opciones.data?.usuarios.find((u) => String(u.id_usuario) === String(filtros.id_usuario))
+  const exportar = () => descargarCsvDeFilas(`auditoria_${filtros.desde}_${filtros.hasta}_p${pagina}`, [
+    { k: 'fecha', t: 'Fecha' }, { k: 'usuario', t: 'Usuario' }, { k: 'email', t: 'Correo' }, { k: 'rol', t: 'Rol' }, { k: 'accion', t: 'Acción' },
+    { k: 'entidad', t: 'Entidad' }, { k: 'id_entidad', t: 'ID' }, { k: 'valor_anterior', t: 'Antes' }, { k: 'valor_nuevo', t: 'Después' }, { k: 'ip', t: 'IP' },
+  ], (d?.items || []).map((e) => ({ ...e, fecha: fechaHora(e.fecha), usuario: e.id_usuario ? e.usuario : 'Sistema' })))
+
+  return (
+    <Page crumb="Administración · Seguridad" title="Auditoría">
+      <div className="grid g-3 mb-16">
+        <Kpi label="Eventos registrados" value={num0(d?.total)} foot={`${dia(filtros.desde)} al ${dia(filtros.hasta)}`} />
+        <Kpi label="Usuarios con actividad" value={num0(d?.usuarios_distintos)} foot={filtros.rol ? ROLES_AUDITORIA.find((r) => r.value === filtros.rol)?.label : 'Todos los roles'} />
+        <Kpi label="Viendo" value={usuarioSel ? usuarioSel.usuario : 'Todos'} foot={usuarioSel ? usuarioSel.email : 'Elija un usuario para ver su historial'} />
+      </div>
+
+      <div className="split">
+        <div className="card">
+          <div className="row wrap mb-12">
+            <input className="input grow" style={{ minWidth: 200 }} placeholder="🔍 Buscar acción, usuario, correo, IP o ID" value={texto} onChange={(e) => setTexto(e.target.value)} />
+            <select className="select" value={filtros.id_usuario} onChange={(e) => cambiar({ id_usuario: e.target.value })} aria-label="Usuario">
+              <option value="">Todos los usuarios</option>
+              {opciones.data?.usuarios.map((u) => <option key={u.id_usuario} value={u.id_usuario}>{u.usuario} · {ROL_AUDITORIA[u.rol]?.[0] || u.rol}</option>)}
+            </select>
+            <select className="select" value={filtros.entidad} onChange={(e) => cambiar({ entidad: e.target.value })} aria-label="Entidad">
+              <option value="">Todas las entidades</option>
+              {opciones.data?.entidades.map((x) => <option key={x} value={x}>{x}</option>)}
+            </select>
+          </div>
+          <div className="row wrap between mb-12">
+            <Chips valor={filtros.rol} onChange={(rol) => cambiar({ rol })} opciones={ROLES_AUDITORIA} />
+            <div className="row wrap">
+              <input type="date" className="input" value={filtros.desde} max={filtros.hasta} onChange={(e) => cambiar({ desde: e.target.value })} aria-label="Desde" />
+              <span className="xs muted">al</span>
+              <input type="date" className="input" value={filtros.hasta} min={filtros.desde} onChange={(e) => cambiar({ hasta: e.target.value })} aria-label="Hasta" />
+              <button className="btn btn-ghost btn-sm" disabled={!d?.items.length} onClick={exportar} title="Descargar en Excel (CSV) los eventos de esta página">⬇ CSV</button>
+            </div>
+          </div>
+
+          {datos.error && <div className="alert alert-err mb-12">{datos.error.message}</div>}
+          <div className="table-wrap">
+            <table className="table">
+              <thead><tr><th>Fecha</th><th>Usuario</th><th>Acción</th><th>Entidad</th><th>IP</th><th /></tr></thead>
+              <tbody>
+                {d?.items.map((e) => (
+                  <Fragment key={e.id_bitacora}>
+                    <tr style={{ cursor: 'pointer' }} title="Ver el detalle del cambio" onClick={() => setAbierto(abierto === e.id_bitacora ? null : e.id_bitacora)}>
+                      <td className="xs nowrap">{fechaHora(e.fecha)}</td>
+                      <td>
+                        {e.id_usuario
+                          ? <button className="link-btn" title="Ver solo la actividad de este usuario" onClick={(ev) => { ev.stopPropagation(); cambiar({ id_usuario: String(e.id_usuario) }) }}>{e.usuario}</button>
+                          : <span className="muted">Sistema</span>}
+                        <div className="row" style={{ gap: 6 }}><RolAuditoria rol={e.rol} />{e.email && <span className="xs muted">{e.email}</span>}</div>
+                      </td>
+                      <td className="semibold">{e.accion}</td>
+                      <td className="xs">{e.entidad || '—'}{e.id_entidad ? ` #${e.id_entidad}` : ''}</td>
+                      <td className="xs muted nowrap">{e.ip || '—'}</td>
+                      <td className="xs muted">{abierto === e.id_bitacora ? '▾' : '▸'}</td>
+                    </tr>
+                    {abierto === e.id_bitacora && (
+                      <tr><td colSpan={6} style={{ background: 'var(--green-50)' }}><DetalleAuditoria e={e} /></td></tr>
+                    )}
+                  </Fragment>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          {!d?.items.length && <div className="small muted center" style={{ padding: 20 }}>{datos.cargando ? 'Cargando…' : 'No hay eventos con estos filtros.'}</div>}
+          <div className="row between mt-12">
+            <span className="xs muted">Página {pagina} de {paginas} · {num0(d?.total)} eventos</span>
+            <div className="row">
+              <button className="btn btn-ghost btn-sm" disabled={pagina <= 1} onClick={() => { setPagina(pagina - 1); setAbierto(null) }}>← Anterior</button>
+              <button className="btn btn-ghost btn-sm" disabled={pagina >= paginas} onClick={() => { setPagina(pagina + 1); setAbierto(null) }}>Siguiente →</button>
+            </div>
+          </div>
+        </div>
+
+        <div className="card">
+          <div className="card-title">Actividad por usuario</div>
+          {filtros.id_usuario && <button className="link-btn small mb-12" onClick={() => cambiar({ id_usuario: '' })}>← Ver todos los usuarios</button>}
+          {d?.por_usuario.map((u) => {
+            const activo = String(u.id_usuario) === String(filtros.id_usuario)
+            return (
+              <button key={u.id_usuario} type="button" className="row between" onClick={() => cambiar({ id_usuario: String(u.id_usuario) })}
+                style={{ width: '100%', padding: '8px 10px', marginBottom: 4, border: '1px solid', borderColor: activo ? 'var(--green-800)' : 'var(--border)', borderRadius: 'var(--radius-sm)', background: activo ? 'var(--green-50)' : 'transparent', cursor: 'pointer', textAlign: 'left', font: 'inherit', color: 'inherit' }}>
+                <div className="grow">
+                  <div className="semibold">{u.usuario}</div>
+                  <div className="row" style={{ gap: 6 }}><RolAuditoria rol={u.rol} /><span className="xs muted">{hace(u.ultima)}</span></div>
+                </div>
+                <span className="bold" title="Eventos en el período">{num0(u.eventos)}</span>
+              </button>
+            )
+          })}
+          {d && !d.por_usuario.length && <div className="small muted">Sin actividad en el período.</div>}
+          <div className="xs muted mt-12">Se registra automáticamente toda acción que crea, cambia o elimina datos. Las contraseñas y los datos de tarjeta nunca se guardan.</div>
         </div>
       </div>
     </Page>

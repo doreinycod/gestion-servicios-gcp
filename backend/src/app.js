@@ -5,6 +5,7 @@ import fs from 'node:fs'
 import multer from 'multer'
 import { verificarConexion } from './config/db.js'
 import { autenticar, soloRol } from './middleware/auth.js'
+import { auditoriaAutomatica } from './middleware/auditoria.js'
 import { HttpError } from './lib/http.js'
 import { DIR_UPLOADS, DIR_IMAGENES } from './config/rutas.js'
 // Un archivo por módulo funcional (sección 16.2)
@@ -31,6 +32,9 @@ app.get('/api/salud', async (_req, res) => {
   const db = await verificarConexion()
   res.json({ ok: true, base_datos: db.db, servidor: db.version.split('\n')[0] })
 })
+
+// Toda acción que modifica datos queda en la bitácora (pantalla Auditoría del administrador)
+app.use('/api', auditoriaAutomatica)
 
 app.use('/api', modCat) // /catalogo, /suscripciones, /admin/suscripciones
 app.use('/api', modSol) // /solicitudes, /prestador, /admin/solicitudes

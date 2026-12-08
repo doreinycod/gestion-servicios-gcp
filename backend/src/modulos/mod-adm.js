@@ -43,6 +43,7 @@ export async function notificarAdmins(datos, cx) {
 
 /** Bitácora de auditoría (sección 25.3). */
 export async function auditar(req, accion, entidad, id_entidad, anterior = null, nuevo = null, cx) {
+  if (req) req._auditado = true // la auditoría automática no vuelve a registrar esta acción
   await exec(
     `INSERT INTO bitacora (id_usuario, accion, entidad, id_entidad, valor_anterior, valor_nuevo, ip)
      VALUES (?, ?, ?, ?, ?, ?, ?)`,
@@ -103,7 +104,7 @@ rAuth.post('/login', async (req, res) => {
         `UPDATE usuarios SET intentos_fallidos = ?, estado = 'Bloqueado', bloqueado_hasta = DATEADD(MINUTE, ?, ${AHORA}) WHERE id_usuario = ?`,
         [intentos, BLOQUEO_MIN, u.id_usuario],
       )
-      await auditar(req, 'Cuenta bloqueada por intentos fallidos', 'usuarios', u.id_usuario)
+      await auditar({ ip: req.ip, usuario: u }, 'Cuenta bloqueada por intentos fallidos', 'usuarios', u.id_usuario)
       throw new HttpError(423, `Cuenta bloqueada ${BLOQUEO_MIN} minutos por ${MAX_INTENTOS} intentos fallidos.`)
     }
     await exec('UPDATE usuarios SET intentos_fallidos = ? WHERE id_usuario = ?', [intentos, u.id_usuario])
@@ -117,7 +118,7 @@ rAuth.post('/login', async (req, res) => {
   }
 
   await exec(`UPDATE usuarios SET intentos_fallidos = 0, ultimo_acceso = ${AHORA} WHERE id_usuario = ?`, [u.id_usuario])
-  await auditar({ ...req, usuario: u }, 'Inicio de sesión', 'usuarios', u.id_usuario)
+  await auditar({ ip: req.ip, usuario: u }, 'Inicio de sesión', 'usuarios', u.id_usuario)
   res.json({ token: firmarToken(u), usuario: await perfil(u.id_usuario) })
 })
 
@@ -238,6 +239,8 @@ rAuth.post('/registro', async (req, res) => {
       [u.insertId, empresa ? 'Empresa' : 'Persona física', doc || null, empresa ? razonSocial.slice(0, 150) : null, b.direccion.trim(), b.ciudad.trim()],
       cx,
     )
+    await auditar({ ip: req.ip, usuario: { id_usuario: u.insertId } }, 'Cuenta de cliente registrada', 'usuarios', u.insertId, null,
+      { email, tipo_cliente: empresa ? 'Empresa' : 'Persona física' }, cx)
     return u.insertId
   })
   // TODO: enviar correo de bienvenida y verificación (SMTP)
@@ -285,6 +288,8 @@ rAuth.post('/registro-prestador', upload.array('documentos', 5), async (req, res
       cx,
     )
     for (const s of new Set(servicios)) await exec('INSERT INTO empleado_servicio (id_empleado, id_servicio) VALUES (?, ?)', [e.insertId, s], cx)
+    await auditar({ ip: req.ip, usuario: { id_usuario: u.insertId } }, 'Solicitud de prestador registrada', 'empleados', e.insertId, null,
+      { email, especialidad: b.especialidad.trim(), documentos: documentos.length }, cx)
     await notificarAdmins({ tipo: 'Sistema', titulo: `${b.nombre.trim()} envió su solicitud de prestador`, mensaje: 'Revise los documentos en Prestadores › Pendientes.' }, cx)
   })
   res.status(201).json({ mensaje: 'Solicitud enviada. Tu perfil quedó Pendiente de aprobación.' })
@@ -613,10 +618,59 @@ rAdmin.get('/reportes/:tipo', async (req, res) => {
   res.json({ tipo: req.params.tipo, desde, hasta, generado_por: `${req.usuario.nombre} ${req.usuario.apellido}`, filas })
 })
 
-// ---------- Bitácora ----------
-rAdmin.get('/bitacora', async (_req, res) => {
-  res.json(await query(
-    `SELECT TOP 200 b.*, CONCAT(u.nombre, ' ', u.apellido) AS usuario FROM bitacora b LEFT JOIN usuarios u ON u.id_usuario = b.id_usuario ORDER BY b.id_bitacora DESC`))
+// ---------- ADM-P06 · Auditoría: historial de cambios por usuario ----------
+const FECHA_ISO = /^\d{4}-\d{2}-\d{2}$/
+
+/** Filtros de la bitácora: q, id_usuario, rol, entidad, desde, hasta (yyyy-mm-dd). */
+function filtrosBitacora(q) {
+  const where = ['1 = 1'], p = []
+  if (FECHA_ISO.test(q.desde || '')) { where.push('b.fecha >= ?'); p.push(q.desde) }
+  if (FECHA_ISO.test(q.hasta || '')) { where.push('b.fecha < DATEADD(DAY, 1, CAST(? AS date))'); p.push(q.hasta) }
+  if (Number(q.id_usuario)) { where.push('b.id_usuario = ?'); p.push(Number(q.id_usuario)) }
+  if (q.rol === 'Sistema') where.push('b.id_usuario IS NULL')
+  else if (q.rol) { where.push('r.nombre_rol = ?'); p.push(String(q.rol)) }
+  if (q.entidad) { where.push('b.entidad = ?'); p.push(String(q.entidad)) }
+  const texto = String(q.q || '').trim()
+  if (texto) {
+    where.push(`CONCAT(b.accion, ' ', b.entidad, ' ', u.nombre, ' ', u.apellido, ' ', u.email, ' ', b.ip, ' ', b.id_entidad) LIKE ?`)
+    p.push(`%${texto.slice(0, 100)}%`)
+  }
+  return { where: where.join(' AND '), p }
+}
+const DESDE_BITACORA = `FROM bitacora b LEFT JOIN usuarios u ON u.id_usuario = b.id_usuario LEFT JOIN roles r ON r.id_rol = u.id_rol`
+
+rAdmin.get('/bitacora', async (req, res) => {
+  const { where, p } = filtrosBitacora(req.query)
+  const tam = Math.min(Math.max(Number(req.query.tam) || 50, 10), 200)
+  const pagina = Math.max(Number(req.query.pagina) || 1, 1)
+  const [items, total, usuarios] = await Promise.all([
+    query(
+      `SELECT b.id_bitacora, b.fecha, b.accion, b.entidad, b.id_entidad, b.valor_anterior, b.valor_nuevo, b.ip, b.id_usuario,
+              CONCAT(u.nombre, ' ', u.apellido) AS usuario, u.email, r.nombre_rol AS rol
+         ${DESDE_BITACORA} WHERE ${where}
+        ORDER BY b.id_bitacora DESC OFFSET ? ROWS FETCH NEXT ? ROWS ONLY`,
+      [...p, (pagina - 1) * tam, tam]),
+    one(`SELECT COUNT(*) AS total, COUNT(DISTINCT b.id_usuario) AS usuarios, MIN(b.fecha) AS primera ${DESDE_BITACORA} WHERE ${where}`, p),
+    // Resumen por usuario con los mismos filtros (sin el de usuario, para poder cambiar de uno a otro)
+    query(
+      `SELECT TOP 15 b.id_usuario, CONCAT(u.nombre, ' ', u.apellido) AS usuario, r.nombre_rol AS rol, COUNT(*) AS eventos, MAX(b.fecha) AS ultima
+         ${DESDE_BITACORA} WHERE ${filtrosBitacora({ ...req.query, id_usuario: '' }).where} AND b.id_usuario IS NOT NULL
+        GROUP BY b.id_usuario, u.nombre, u.apellido, r.nombre_rol ORDER BY eventos DESC`,
+      filtrosBitacora({ ...req.query, id_usuario: '' }).p),
+  ])
+  res.json({ items, total: total.total, usuarios_distintos: total.usuarios, pagina, tam, por_usuario: usuarios })
+})
+
+// Opciones de los filtros: usuarios que aparecen en la bitácora y entidades registradas
+rAdmin.get('/bitacora/opciones', async (_req, res) => {
+  const [usuarios, entidades] = await Promise.all([
+    query(
+      `SELECT u.id_usuario, CONCAT(u.nombre, ' ', u.apellido) AS usuario, u.email, r.nombre_rol AS rol
+         FROM usuarios u JOIN roles r ON r.id_rol = u.id_rol
+        WHERE EXISTS (SELECT 1 FROM bitacora b WHERE b.id_usuario = u.id_usuario) ORDER BY u.nombre, u.apellido`),
+    query('SELECT DISTINCT entidad FROM bitacora WHERE entidad IS NOT NULL ORDER BY entidad').then((r) => r.map((x) => x.entidad)),
+  ])
+  res.json({ usuarios, entidades })
 })
 
 // Centro de notificaciones del usuario conectado (canal App)

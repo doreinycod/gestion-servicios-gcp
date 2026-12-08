@@ -52,6 +52,7 @@ backend/
 │  │  └─ mod-adm.js          MOD-ADM  acceso, dashboard, prestadores, usuarios, reportes, notificaciones
 │  ├─ config/db.js           pool de SQL Server, consultas parametrizadas, transacciones (compartido)
 │  ├─ middleware/auth.js     JWT (v_usuarioActivo / v_rolActivo) y control por rol (compartido)
+│  ├─ middleware/auditoria.js  registra en la bitácora toda acción que modifica datos (pantalla Auditoría)
 │  ├─ lib/                   reglas fiscales, cálculo de totales, errores HTTP, archivos (compartido)
 │  ├─ app.js                 monta los 6 módulos en /api
 │  ├─ jobs.js                programa las tareas que define cada módulo

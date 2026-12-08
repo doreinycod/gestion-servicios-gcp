@@ -51,6 +51,7 @@ const MENUS = {
       { to: '/admin/planes', icon: '⭐', label: 'Planes y suscripciones' },
       { to: '/admin/asistente', icon: '🤖', label: 'Asistente IA' },
       { to: '/admin/usuarios', icon: '👥', label: 'Usuarios y roles' },
+      { to: '/admin/auditoria', icon: '🛡️', label: 'Auditoría' },
       { to: '/admin/reportes', icon: '📈', label: 'Consultas y reportes' },
       { to: '/admin/configuracion', icon: '⚙️', label: 'Configuración' },
     ],

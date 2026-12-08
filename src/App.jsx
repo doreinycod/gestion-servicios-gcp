@@ -8,7 +8,7 @@ import { NuevaSolicitud, Seguimiento, MisSolicitudes, PanelPrestador, Asignacion
 import { Pagar, PaypalRetorno, Recibo, PagosCliente, Cobros, Conciliacion, Ganancias, CuentasPrestadores } from './modulos/mod-pag'
 import { MisFacturas, FacturaPDF, Facturacion } from './modulos/mod-fac'
 import { Asistente, AsistenteGestion } from './modulos/mod-ia'
-import { Login, Registro, OlvideContrasena, RestablecerContrasena, MiPerfil, Dashboard, PrestadoresAdmin, Usuarios, Reportes, Configuracion } from './modulos/mod-adm'
+import { Login, Registro, OlvideContrasena, RestablecerContrasena, MiPerfil, Dashboard, PrestadoresAdmin, Usuarios, Reportes, Configuracion, Auditoria } from './modulos/mod-adm'
 
 function Inicio() {
   const { rol } = useSession()
@@ -74,6 +74,7 @@ export default function App() {
         <Route path="/admin/asistente" element={<AsistenteGestion />} />
         <Route path="/admin/usuarios" element={<Usuarios />} />
         <Route path="/admin/reportes" element={<Reportes />} />
+        <Route path="/admin/auditoria" element={<Auditoria />} />
         <Route path="/admin/configuracion" element={<Configuracion />} />
       </Route>
 
