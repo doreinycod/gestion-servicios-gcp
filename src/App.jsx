@@ -7,7 +7,7 @@ import { Catalogo, PerfilPrestador, RegistroPrestador, CatalogoAdmin, Planes, Pl
 import { NuevaSolicitud, Seguimiento, MisSolicitudes, PanelPrestador, Asignaciones, Agenda, Calificaciones, PerfilPrestadorPropio, SolicitudesAdmin } from './modulos/mod-sol'
 import { Pagar, PaypalRetorno, Recibo, PagosCliente, Cobros, Conciliacion, Ganancias, CuentasPrestadores } from './modulos/mod-pag'
 import { MisFacturas, FacturaPDF, Facturacion } from './modulos/mod-fac'
-import { Asistente, AsistenteGestion } from './modulos/mod-ia'
+import { Asistente, AsistenteGestion, AsistenteFlotante } from './modulos/mod-ia'
 import { Login, Registro, OlvideContrasena, RestablecerContrasena, MiPerfil, Dashboard, PrestadoresAdmin, Usuarios, Reportes, Configuracion, Auditoria } from './modulos/mod-adm'
 
 function Inicio() {
@@ -28,7 +28,7 @@ export default function App() {
 
       {/* Cliente: MOD-CAT, MOD-SOL, MOD-PAG, MOD-FAC, MOD-IA */}
       <Route element={<Layout rol="Cliente" />}>
-        <Route path="/catalogo" element={<Catalogo />} />
+        <Route path="/catalogo" element={<><Catalogo /><AsistenteFlotante /></>} />
         <Route path="/prestadores/:slug" element={<PerfilPrestador />} />
         <Route path="/solicitudes/nueva" element={<NuevaSolicitud />} />
         <Route path="/seguimiento/:codigo" element={<Seguimiento />} />

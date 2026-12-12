@@ -62,7 +62,7 @@ export function Catalogo() {
         <div className="hero-help">
           <div className="semibold">🤖 ¿No sabes qué pedir?</div>
           <div className="xs" style={{ color: '#c7dccf', margin: '3px 0 9px' }}>El asistente te sugiere el servicio adecuado.</div>
-          <button className="btn btn-sm" style={{ background: '#fff', color: 'var(--green-800)' }} onClick={() => navigate('/asistente')}>Preguntar al asistente</button>
+          <button className="btn btn-sm" style={{ background: '#fff', color: 'var(--green-800)' }} onClick={() => window.dispatchEvent(new Event('abrir-asistente'))}>Preguntar al asistente</button>
         </div>
       </div>
 

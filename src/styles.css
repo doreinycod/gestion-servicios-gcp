@@ -404,6 +404,18 @@ img { max-width: 100%; }
 .msg.me { background: var(--green-800); color: #fff; align-self: flex-end; border-top-right-radius: 4px; }
 .suggest { border: 1px solid var(--green-200); background: var(--green-50); border-radius: 10px; padding: 11px; margin-top: 10px; display: flex; gap: 10px; }
 .suggest-icon { width: 40px; height: 40px; border-radius: 8px; background: var(--green-100); display: grid; place-items: center; font-size: 20px; flex-shrink: 0; }
+/* Asistente flotante: botón redondo fijo y panel de chat en la esquina */
+.asistente-fab {
+  position: fixed; right: 24px; bottom: 24px; z-index: 60; width: 58px; height: 58px; border-radius: 50%; border: none;
+  background: var(--green-800); color: #fff; font-size: 26px; cursor: pointer; box-shadow: var(--shadow-lg);
+  display: grid; place-items: center; transition: transform 0.15s, background 0.15s;
+}
+.asistente-fab:hover { transform: scale(1.06); background: var(--green-700); }
+.asistente-panel {
+  position: fixed; right: 24px; bottom: 94px; z-index: 60; width: 380px; max-width: calc(100vw - 32px);
+  height: min(560px, calc(100vh - 120px)); min-height: 0; box-shadow: var(--shadow-lg);
+}
+.asistente-panel .msg { max-width: 88%; }
 
 /* ---------- Charts simples ---------- */
 .bars { display: flex; align-items: flex-end; gap: 14px; height: 200px; padding: 10px 6px 0; border-bottom: 1px solid var(--border); }
@@ -469,6 +481,8 @@ img { max-width: 100%; }
   .msg { max-width: 90%; }
 }
 @media (max-width: 520px) {
+  .asistente-fab { right: 16px; bottom: 16px; }
+  .asistente-panel { right: 16px; bottom: 84px; height: calc(100vh - 110px); }
   .g-4 { grid-template-columns: 1fr; }
 }
 

@@ -68,11 +68,11 @@ function Sugerencia({ s, onSolicitar, onPrestadores }) {
   )
 }
 
-// IA-P01 · Chat con el asistente virtual (Figura 48)
-export function Asistente() {
+/** Estado y acciones del chat del cliente; lo comparten la página del asistente y el chat flotante del catálogo. */
+function useChatAsistente({ conHistorial = true } = {}) {
   const navigate = useNavigate()
   const estado = useApi('/ia/estado')
-  const convs = useApi('/ia/conversaciones')
+  const convs = useApi(conHistorial ? '/ia/conversaciones' : null)
   const [activa, setActiva] = useState(null)
   const [msgs, setMsgs] = useState([])
   const [txt, setTxt] = useState('')
@@ -136,7 +136,51 @@ export function Asistente() {
     navigate(`/solicitudes/nueva?servicio=${s.id_servicio}`)
   }
 
-  const modo = estado.data?.modo
+  return { navigate, convs, activa, msgs, txt, setTxt, pensando, cargando, error, verPrestadores, setVerPrestadores, fin, entrada,
+    saludo, modo: estado.data?.modo, abrir, nueva, abrirReporte, enviar, solicitar }
+}
+
+/** Mensajes, ejemplos y caja de texto del chat del cliente. */
+function CuerpoChat({ chat }) {
+  const { navigate, msgs, txt, setTxt, pensando, cargando, error, setVerPrestadores, fin, entrada, saludo, modo, abrirReporte, enviar, solicitar } = chat
+  return (
+    <>
+      <div className="chat-body">
+        <div className="msg bot">{saludo.texto}</div>
+        {!msgs.length && !cargando && (
+          <div className="row wrap" style={{ gap: 6 }}>
+            {EJEMPLOS.map((e) => <button key={e} className="chip" onClick={() => enviar(e)}>{e}</button>)}
+          </div>
+        )}
+        {cargando && <div className="xs muted">Cargando conversación…</div>}
+        {msgs.map((m, i) => (
+          <div key={m.id || i} className={`msg ${m.de}`} style={{ whiteSpace: 'pre-wrap' }}>
+            {m.texto}
+            {m.reportes?.map((r, j) => <TarjetaReporteIA key={`r${j}`} r={r} onAbrir={abrirReporte} />)}
+            {m.sugerencias?.map((g) => <Sugerencia key={g.id_sugerencia} s={g} onSolicitar={() => solicitar(g)} onPrestadores={() => setVerPrestadores(g)} />)}
+            {m.prestadores?.map((e, i) => (
+              <PrestadorSugerido key={e.id_empleado} e={e} puesto={i + 1} onPerfil={() => navigate(`/prestadores/${e.id_empleado}`)}
+                onSolicitar={() => navigate(`/solicitudes/nueva?prestador=${e.id_empleado}${m.sugerencias?.[0] ? `&servicio=${m.sugerencias[0].id_servicio}` : ''}`)} />
+            ))}
+          </div>
+        ))}
+        {pensando && <div className="msg bot muted"><span className="typing">●●●</span></div>}
+        <div ref={fin} />
+      </div>
+      {error && <div className="alert alert-err small" style={{ margin: '0 12px 8px' }}>{error}</div>}
+      <form className="row" style={{ padding: 12, borderTop: '1px solid var(--border)' }} onSubmit={(e) => { e.preventDefault(); enviar() }}>
+        <input ref={entrada} className="input" placeholder="Escribe tu pregunta..." value={txt} onChange={(e) => setTxt(e.target.value)} maxLength={1000} disabled={pensando} autoFocus />
+        <button className="btn btn-primary" disabled={pensando || !txt.trim()}>{pensando ? '…' : 'Enviar'}</button>
+      </form>
+      {modo === 'local' && <div className="xs muted" style={{ padding: '0 12px 10px' }}>Modo básico: responde por palabras clave. Con la clave de Gemini configurada entiende cualquier pregunta.</div>}
+    </>
+  )
+}
+
+// IA-P01 · Chat con el asistente virtual (Figura 48)
+export function Asistente() {
+  const chat = useChatAsistente()
+  const { convs, activa, pensando, verPrestadores, setVerPrestadores, modo, abrir, nueva } = chat
   return (
     <Page crumb="Inicio · Asistente IA" title="Asistente virtual">
       <div className="split" style={{ gridTemplateColumns: '250px minmax(0,1fr)' }}>
@@ -166,38 +210,58 @@ export function Asistente() {
             </div>
             {modo === 'local' && <Badge color="yellow" >Modo básico</Badge>}
           </div>
-          <div className="chat-body">
-            <div className="msg bot">{saludo.texto}</div>
-            {!msgs.length && !cargando && (
-              <div className="row wrap" style={{ gap: 6 }}>
-                {EJEMPLOS.map((e) => <button key={e} className="chip" onClick={() => enviar(e)}>{e}</button>)}
-              </div>
-            )}
-            {cargando && <div className="xs muted">Cargando conversación…</div>}
-            {msgs.map((m, i) => (
-              <div key={m.id || i} className={`msg ${m.de}`} style={{ whiteSpace: 'pre-wrap' }}>
-                {m.texto}
-                {m.reportes?.map((r, j) => <TarjetaReporteIA key={`r${j}`} r={r} onAbrir={abrirReporte} />)}
-                {m.sugerencias?.map((g) => <Sugerencia key={g.id_sugerencia} s={g} onSolicitar={() => solicitar(g)} onPrestadores={() => setVerPrestadores(g)} />)}
-                {m.prestadores?.map((e, i) => (
-                  <PrestadorSugerido key={e.id_empleado} e={e} puesto={i + 1} onPerfil={() => navigate(`/prestadores/${e.id_empleado}`)}
-                    onSolicitar={() => navigate(`/solicitudes/nueva?prestador=${e.id_empleado}${m.sugerencias?.[0] ? `&servicio=${m.sugerencias[0].id_servicio}` : ''}`)} />
-                ))}
-              </div>
-            ))}
-            {pensando && <div className="msg bot muted"><span className="typing">●●●</span></div>}
-            <div ref={fin} />
-          </div>
-          {error && <div className="alert alert-err small" style={{ margin: '0 12px 8px' }}>{error}</div>}
-          <form className="row" style={{ padding: 12, borderTop: '1px solid var(--border)' }} onSubmit={(e) => { e.preventDefault(); enviar() }}>
-            <input ref={entrada} className="input" placeholder="Escribe tu pregunta..." value={txt} onChange={(e) => setTxt(e.target.value)} maxLength={1000} disabled={pensando} autoFocus />
-            <button className="btn btn-primary" disabled={pensando || !txt.trim()}>{pensando ? '…' : 'Enviar'}</button>
-          </form>
-          {modo === 'local' && <div className="xs muted" style={{ padding: '0 12px 10px' }}>Modo básico: responde por palabras clave. Con la clave de Gemini configurada entiende cualquier pregunta.</div>}
+          <CuerpoChat chat={chat} />
         </div>
       </div>
       {verPrestadores && <ListaPrestadores servicio={verPrestadores} onClose={() => setVerPrestadores(null)} />}
     </Page>
+  )
+}
+
+/**
+ * Botón redondo fijo en la esquina que abre el asistente en un panel, sin salir de la página.
+ * Otros botones lo abren con window.dispatchEvent(new Event('abrir-asistente')).
+ */
+export function AsistenteFlotante() {
+  const [abierto, setAbierto] = useState(false)
+  useEffect(() => {
+    const abrir = () => setAbierto(true)
+    window.addEventListener('abrir-asistente', abrir)
+    return () => window.removeEventListener('abrir-asistente', abrir)
+  }, [])
+  return (
+    <>
+      {abierto && <PanelAsistente onCerrar={() => setAbierto(false)} />}
+      <button type="button" className="asistente-fab" title={abierto ? 'Cerrar asistente' : 'Preguntar al asistente IA'}
+        aria-label={abierto ? 'Cerrar asistente' : 'Preguntar al asistente IA'} onClick={() => setAbierto((a) => !a)}>
+        {abierto ? '✕' : '🤖'}
+      </button>
+    </>
+  )
+}
+
+function PanelAsistente({ onCerrar }) {
+  const chat = useChatAsistente({ conHistorial: false })
+  const { navigate, activa, pensando, verPrestadores, setVerPrestadores, modo, nueva } = chat
+  return (
+    <div className="card flush chat asistente-panel" role="dialog" aria-label="Asistente IA">
+      <div className="row between" style={{ padding: '10px 12px', borderBottom: '1px solid var(--border)' }}>
+        <div className="row">
+          <div className="avatar" style={{ background: 'var(--green-600)' }}>🤖</div>
+          <div>
+            <div className="semibold">Asistente Directorio</div>
+            <div className="xs green">● {pensando ? 'Escribiendo…' : 'En línea'}{modo === 'local' ? ' · modo básico' : ''}</div>
+          </div>
+        </div>
+        <div className="row" style={{ gap: 4 }}>
+          {activa && <button type="button" className="btn btn-ghost btn-sm" title="Nueva conversación" onClick={nueva}>＋</button>}
+          <button type="button" className="btn btn-ghost btn-sm" title="Abrir el asistente completo" onClick={() => navigate('/asistente')}>⤢</button>
+          <button type="button" className="btn btn-ghost btn-sm" title="Cerrar" onClick={onCerrar}>✕</button>
+        </div>
+      </div>
+      <CuerpoChat chat={chat} />
+      {verPrestadores && <ListaPrestadores servicio={verPrestadores} onClose={() => setVerPrestadores(null)} />}
+    </div>
   )
 }
 
