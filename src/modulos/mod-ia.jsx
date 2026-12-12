@@ -232,10 +232,25 @@ export function AsistenteFlotante() {
   return (
     <>
       {abierto && <PanelAsistente onCerrar={() => setAbierto(false)} />}
-      <button type="button" className="asistente-fab" title={abierto ? 'Cerrar asistente' : 'Preguntar al asistente IA'}
-        aria-label={abierto ? 'Cerrar asistente' : 'Preguntar al asistente IA'} onClick={() => setAbierto((a) => !a)}>
-        {abierto ? '✕' : '🤖'}
-      </button>
+      <div className={`asistente-fab${abierto ? ' abierto' : ''}`}>
+        {!abierto && <div className="asistente-fab-etiqueta">¿En qué te ayudo?<small>Te sugiero el servicio adecuado</small></div>}
+        <button type="button" className="asistente-fab-btn" aria-label={abierto ? 'Cerrar asistente' : 'Abrir asistente virtual'} onClick={() => setAbierto((a) => !a)}>
+          {abierto ? <span className="asistente-fab-x">✕</span> : (
+            <svg viewBox="0 0 32 32" fill="none" aria-hidden="true">
+              <line x1="16" y1="4" x2="16" y2="8" stroke="#fff" strokeWidth="2" strokeLinecap="round" />
+              <circle cx="16" cy="3.5" r="1.8" fill="#9fd8b8" />
+              <rect x="6" y="8" width="20" height="16" rx="6" fill="#fff" />
+              <rect x="3" y="13" width="3" height="6" rx="1.5" fill="#fff" />
+              <rect x="26" y="13" width="3" height="6" rx="1.5" fill="#fff" />
+              <circle cx="12" cy="15.5" r="2.2" fill="#1e6b45" />
+              <circle cx="20" cy="15.5" r="2.2" fill="#1e6b45" />
+              <path d="M12.5 20 Q16 22.5 19.5 20" stroke="#1e6b45" strokeWidth="1.8" strokeLinecap="round" />
+              <path d="M11 24 L9 28 L15 24 Z" fill="#fff" />
+            </svg>
+          )}
+          {!abierto && <span className="asistente-fab-estado" />}
+        </button>
+      </div>
     </>
   )
 }
